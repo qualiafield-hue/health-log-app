@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Health Log - 包括的健康記録システム</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --gold-primary: #d4af37;
+            --gold-secondary: #b8860b;
+            --gold-light: #f7e7ce;
+            --gold-dark: #8b6914;
+            --dark-bg: #1a1a1a;
+            --dark-card: #2a2a2a;
+            --text-gold: #f4e6c7;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, var(--dark-bg) 0%, #2c1810 100%);
+            color: var(--text-gold);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .gold-gradient {
+            background: linear-gradient(135deg, var(--gold-primary) 0%, var(--gold-secondary) 100%);
+        }
+
+        .gold-gradient-border {
+            background: linear-gradient(135deg, var(--gold-primary), var(--gold-secondary));
+            padding: 2px;
+            border-radius: 12px;
+        }
+
+        .gold-card {
+            background: rgba(42, 42, 42, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(212, 175, 55, 0.3);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(212, 175, 55, 0.1);
+        }
+
+        .gold-button {
+            background: linear-gradient(135deg, var(--gold-primary) 0%, var(--gold-secondary) 100%);
+            border: none;
+            color: var(--dark-bg);
+            font-weight: 600;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(212, 175, 55, 0.3);
+        }
+
+        .gold-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(212, 175, 55, 0.4);
+        }
+
+        .gold-input {
+            background: rgba(42, 42, 42, 0.8);
+            border: 2px solid rgba(212, 175, 55, 0.3);
+            border-radius: 8px;
+            color: var(--text-gold);
+            padding: 12px 16px;
+            transition: all 0.3s ease;
+            width: 100%;
+        }
+
+        .gold-input:focus {
+            outline: none;
+            border-color: var(--gold-primary);
+            box-shadow: 0 0 15px rgba(212, 175, 55, 0.2);
+        }
+
+        .gold-select {
+            background: rgba(42, 42, 42, 0.8);
+            border: 2px solid rgba(212, 175, 55, 0.3);
+            border-radius: 8px;
+            color: var(--text-gold);
+            padding: 12px 16px;
+            width: 100%;
+            cursor: pointer;
+        }
+
+        .section-hidden {
+            display: none;
+        }
+
+        .progress-bar {
+            background: rgba(212, 175, 55, 0.2);
+            border-radius: 10px;
+            height: 8px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            background: linear-gradient(90deg, var(--gold-primary), var(--gold-secondary));
+            height: 100%;
+            transition: width 0.5s ease;
+            border-radius: 10px;
+        }
+
+        .logo-text {
+            font-family: 'Playfair Display', serif;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--gold-primary), var(--gold-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .metric-card {
+            background: rgba(212, 175, 55, 0.1);
+            border: 1px solid rgba(212, 175, 55, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(212, 175, 55, 0.2);
+        }
+
+        .risk-low { color: #10b981; }
+        .risk-medium { color: #f59e0b; }
+        .risk-high { color: #ef4444; }
+
+        .medication-item {
+            background: rgba(212, 175, 55, 0.1);
+            border: 1px solid rgba(212, 175, 55, 0.2);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .floating-particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .particle {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: var(--gold-primary);
+            border-radius: 50%;
+            animation: float 6s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); opacity: 0.3; }
+            50% { transform: translateY(-20px) rotate(180deg); opacity: 0.8; }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 16px;
+            }
+            
+            .grid {
+                grid-template-columns: 1fr;
+                gap: 16px;
+            }
+            
+            .gold-button {
+                width: 100%;
+                padding: 16px;
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="floating-particles" id="particles"></div>
+
+    <!-- Header -->
+    <header class="gold-gradient shadow-lg">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                    <div class="w-12 h-12 bg-white rounded-lg flex items-center justify-center">
+                        <i class="fas fa-heart-pulse text-2xl" style="color: var(--gold-secondary);"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl font-bold text-white">Health Log</h1>
+                        <p class="text-sm text-gray-100">健康経営を支える見える化ツール</p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <p class="text-sm text-gray-100">株式会社</p>
+                    <p class="font-bold text-white">クオリアフィールド</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="container mx-auto px-4 py-8">
+        <!-- Progress Bar -->
+        <div class="mb-8">
+            <div class="flex justify-between text-sm mb-2">
+                <span>進捗状況</span>
+                <span id="progress-text">0%</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- Navigation -->
+        <div class="flex flex-wrap gap-2 mb-6" id="navigation">
+            <button class="nav-btn gold-button text-sm" data-section="profile">基本情報</button>
+            <button class="nav-btn bg-gray-600 text-white text-sm px-4 py-2 rounded" data-section="consent">同意事項</button>
+            <button class="nav-btn bg-gray-600 text-white text-sm px-4 py-2 rounded" data-section="sleep">睡眠</button>
+            <button class="nav-btn bg-gray-600 text-white text-sm px-4 py-2 rounded" data-section="ans">自律神経</button>
+            <button class="nav-btn bg-gray-600 text-white text-sm px-4 py-2 rounded" data-section="food">食事</button>
+            <button class="nav-btn bg-gray-600 text-white text-sm px-4 py-2 rounded" data-section="exercise">運動</button>
+            <button class="nav-btn bg-gray-600 text-white text-sm px-4 py-2 rounded" data-section="mental">メンタル</button>
+            <button class="nav-btn bg-gray-600 text-white text-sm px-4 py-2 rounded" data-section="results">結果</button>
+        </div>
+
+        <!-- Profile Section -->
+        <section id="profile-section" class="gold-card p-6 mb-6">
+            <h2 class="text-2xl font-bold mb-6 logo-text">
+                <i class="fas fa-user-circle mr-2"></i>基本情報
+            </h2>
+            <div class="grid md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-medium mb-2">お名前 *</label>
+                    <input type="text" id="name" class="gold-input" placeholder="山田 太郎" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">年齢 *</label>
+                    <input type="number" id="age" class="gold-input" placeholder="35" min="18" max="100" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">性別 *</label>
+                    <select id="gender" class="gold-select" required>
+                        <option value="">選択してください</option>
+                        <option value="male">男性</option>
+                        <option value="female">女性</option>
+                        <option value="other">その他</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">身長 (cm) *</label>
+                    <input type="number" id="height" class="gold-input" placeholder="170" min="100" max="250" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">体重 (kg) *</label>
+                    <input type="number" id="weight" class="gold-input" placeholder="70" min="30" max="200" step="0.1" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">部署</label>
+                    <input type="text" id="department" class="gold-input" placeholder="営業部">
+                </div>
+            </div>
+
+            <!-- BMI Display -->
+            <div class="mt-6 p-4 bg-gradient-to-r from-yellow-900 to-yellow-800 rounded-lg">
+                <h3 class="font-semibold mb-2">BMI情報</h3>
+                <div id="bmi-display" class="text-2xl font-bold text-yellow-300">BMI: -- (--)</div>
+                <p class="text-sm text-yellow-200 mt-2">身長・体重を入力するとBMIが自動計算されます</p>
+            </div>
+
+            <!-- Medication Section -->
+            <div class="mt-6">
+                <h3 class="font-semibold mb-4">
+                    <i class="fas fa-pills mr-2"></i>服薬状況
+                </h3>
+                <div class="grid md:grid-cols-3 gap-4 mb-4">
+                    <input type="text" id="medication-name" class="gold-input" placeholder="薬品名">
+                    <input type="text" id="medication-dosage" class="gold-input" placeholder="用量・回数">
+                    <button onclick="addMedication()" class="gold-button">
+                        <i class="fas fa-plus mr-2"></i>追加
+                    </button>
+                </div>
+                <div id="medications-list"></div>
+            </div>
+
+            <div class="mt-6">
+                <button onclick="nextSection('consent')" class="gold-button w-full">
+                    次へ進む <i class="fas fa-arrow-right ml-2"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- Consent Section -->
+        <section id="consent-section" class="gold-card p-6 mb-6 section-hidden">
+            <h2 class="text-2xl font-bold mb-6 logo-text">
+                <i class="fas fa-shield-alt mr-2"></i>同意事項
+            </h2>
+            <div class="space-y-6">
+                <div class="p-4 bg-gradient-to-r from-blue-900 to-blue-800 rounded-lg">
+                    <label class="flex items-start space-x-3 cursor-pointer">
+                        <input type="checkbox" id="C1" class="mt-1" required>
+                        <span>個人情報の取り扱いに同意する（必須）<br>
+                        <small class="text-blue-200">Health Logは、従業員一人ひとりのからだと心の状態を記録し、企業全体の健康を"見える化"するアプリです。収集した個人情報は健康管理目的でのみ使用され、適切に保護されます。</small></span>
+                    </label>
+                </div>
+                <div class="p-4 bg-gradient-to-r from-purple-900 to-purple-800 rounded-lg">
+                    <label class="flex items-start space-x-3 cursor-pointer">
+                        <input type="checkbox" id="C2">
+                        <span>高リスク判定時に人事・産業医への限定通知に同意する（任意）<br>
+                        <small class="text-purple-200">健康リスクが高いと判定された場合、適切なケアを提供するため人事・産業医に通知されます。</small></span>
+                    </label>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">結果送付用メールアドレス</label>
+                    <input type="email" id="email" class="gold-input" placeholder="your.email@company.com">
+                </div>
+            </div>
+            <div class="flex space-x-4 mt-6">
+                <button onclick="prevSection('profile')" class="bg-gray-600 text-white px-6 py-3 rounded">戻る</button>
+                <button onclick="nextSection('sleep')" class="gold-button flex-1">次へ</button>
+            </div>
+        </section>
+
+        <!-- Sleep Section -->
+        <section id="sleep-section" class="gold-card p-6 mb-6 section-hidden">
+            <h2 class="text-2xl font-bold mb-6 logo-text">
+                <i class="fas fa-bed mr-2"></i>睡眠（過去1週間）
+            </h2>
+            <div class="space-y-6" id="sleep-questions"></div>
+            <div class="flex space-x-4 mt-6">
+                <button onclick="prevSection('consent')" class="bg-gray-600 text-white px-6 py-3 rounded">戻る</button>
+                <button onclick="nextSection('ans')" class="gold-button flex-1">次へ</button>
+            </div>
+        </section>
+
+        <!-- ANS Section -->
+        <section id="ans-section" class="gold-card p-6 mb-6 section-hidden">
+            <h2 class="text-2xl font-bold mb-6 logo-text">
+                <i class="fas fa-heartbeat mr-2"></i>自律神経（過去2週間）
+            </h2>
+            <div class="space-y-6" id="ans-questions"></div>
+            <div class="flex space-x-4 mt-6">
+                <button onclick="prevSection('sleep')" class="bg-gray-600 text-white px-6 py-3 rounded">戻る</button>
+                <button onclick="nextSection('food')" class="gold-button flex-1">次へ</button>
+            </div>
+        </section>
+
+        <!-- Food Section -->
+        <section id="food-section" class="gold-card p-6 mb-6 section-hidden">
+            <h2 class="text-2xl font-bold mb-6 logo-text">
+                <i class="fas fa-utensils mr-2"></i>食事（過去1週間）
+            </h2>
+            <div class="space-y-6" id="food-questions"></div>
+            <div class="flex space-x-4 mt-6">
+                <button onclick="prevSection('ans')" class="bg-gray-600 text-white px-6 py-3 rounded">戻る</button>
+                <button onclick="nextSection('exercise')" class="gold-button flex-1">次へ</button>
+            </div>
+        </section>
+
+        <!-- Exercise Section -->
+        <section id="exercise-section" class="gold-card p-6 mb-6 section-hidden">
+            <h2 class="text-2xl font-bold mb-6 logo-text">
+                <i class="fas fa-dumbbell mr-2"></i>運動（過去1週間）
+            </h2>
+            <div class="space-y-6" id="exercise-questions"></div>
+            <div class="flex space-x-4 mt-6">
+                <button onclick="prevSection('food')" class="bg-gray-600 text-white px-6 py-3 rounded">戻る</button>
+                <button onclick="nextSection('mental')" class="gold-button flex-1">次へ</button>
+            </div>
+        </section>
+
+        <!-- Mental Section -->
+        <section id="mental-section" class="gold-card p-6 mb-6 section-hidden">
+            <h2 class="text-2xl font-bold mb-6 logo-text">
+                <i class="fas fa-brain mr-2"></i>メンタル（過去2週間）
+            </h2>
+            <div class="space-y-6" id="mental-questions"></div>
+            <div class="flex space-x-4 mt-6">
+                <button onclick="prevSection('exercise')" class="bg-gray-600 text-white px-6 py-3 rounded">戻る</button>
+                <button onclick="calculateResults()" class="gold-button flex-1">結果を見る</button>
+            </div>
+        </section>
+
+        <!-- Results Section -->
+        <section id="results-section" class="section-hidden">
+            <!-- Personal Summary -->
+            <div class="gold-card p-6 mb-6">
+                <h2 class="text-2xl font-bold mb-6 logo-text">
+                    <i class="fas fa-user mr-2"></i>個人サマリー
+                </h2>
+                <div class="grid md:grid-cols-3 gap-4" id="personal-summary"></div>
+            </div>
+
+            <!-- Health Scores -->
+            <div class="gold-card p-6 mb-6">
+                <h2 class="text-2xl font-bold mb-6 logo-text">
+                    <i class="fas fa-chart-line mr-2"></i>健康スコア
+                </h2>
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div>
+                        <canvas id="scoreChart" style="height: 400px;"></canvas>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4" id="score-metrics"></div>
+                </div>
+            </div>
+
+            <!-- Recommendations -->
+            <div class="gold-card p-6 mb-6">
+                <h2 class="text-2xl font-bold mb-6 logo-text">
+                    <i class="fas fa-lightbulb mr-2"></i>改善提案
+                </h2>
+                <div id="recommendations" class="space-y-4"></div>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex space-x-4">
+                <button onclick="prevSection('mental')" class="bg-gray-600 text-white px-6 py-3 rounded">戻る</button>
+                <button onclick="exportResults()" class="gold-button flex-1">
+                    <i class="fas fa-download mr-2"></i>結果をエクスポート
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // Data structures
+        const healthQuestions = {
+            sleep: [
+                {key: 'S1', label: '就寝・起床時刻は毎日ほぼ同じだ', reversed: true},
+                {key: 'S2', label: '寝つきに30分以上かかる', reversed: false},
+                {key: 'S3', label: '夜中に目が覚めて眠りが浅い', reversed: false},
+                {key: 'S4', label: '起床時にぐったりしている', reversed: false},
+                {key: 'S5', label: '日中に強い眠気がある', reversed: false},
+                {key: 'S6', label: '就寝前1時間にスマホやPC画面を見ている', reversed: false}
+            ],
+            ans: [
+                {key: 'N1', label: '立ち上がるとクラッとする', reversed: false},
+                {key: 'N2', label: '動悸・息切れを感じる', reversed: false},
+                {key: 'N3', label: '手足の冷えが強い', reversed: false},
+                {key: 'N4', label: '便通が不安定（下痢・便秘）', reversed: false},
+                {key: 'N5', label: '肩や首のこりが強い', reversed: false},
+                {key: 'N6', label: '些細な音・光・においに過敏になる', reversed: false}
+            ],
+            food: [
+                {key: 'F1', label: '朝食をほぼ毎日とっている', reversed: true},
+                {key: 'F2', label: '主食・主菜・副菜をそろえた食事ができている', reversed: true},
+                {key: 'F3', label: '清涼飲料・菓子など砂糖の多いものをとり過ぎている', reversed: false},
+                {key: 'F4', label: '野菜（350g目安）を十分にとれていない', reversed: false},
+                {key: 'F5', label: 'アルコールの摂取が多い', reversed: false},
+                {key: 'F6', label: '水分摂取が少ない（目安1.5L/日未満）', reversed: false}
+            ],
+            exercise: [
+                {key: 'E1', label: '早歩きや軽い運動を合計150分/週ほど行えている', reversed: true},
+                {key: 'E2', label: '筋トレや自重トレーニングを週2回以上行えている', reversed: true},
+                {key: 'E3', label: '座っている時間が長い（合計8時間/日以上）', reversed: false},
+                {key: 'E4', label: '階段を積極的に使っている', reversed: true},
+                {key: 'E5', label: 'ストレッチや可動域エクササイズを行っている', reversed: true},
+                {key: 'E6', label: '運動後に痛みや疲労が長く残る', reversed: false}
+            ],
+            mental: [
+                {key: 'M1', label: '物事を楽しめない・興味がわかない', reversed: false},
+                {key: 'M2', label: '不安や心配で落ち着かない', reversed: false},
+                {key: 'M3', label: 'イライラしやすい', reversed: false},
+                {key: 'M4', label: '集中できない', reversed: false},
+                {key: 'M5', label: '仕事や家庭の負担で燃え尽き感がある', reversed: false},
+                {key: 'M6', label: '周囲に相談できる相手がいないと感じる', reversed: false}
+            ]
+        };
+
+        let medications = [];
+        let currentSection = 'profile';
+        const sections = ['profile', 'consent', 'sleep', 'ans', 'food', 'exercise', 'mental', 'results'];
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeParticles();
+            renderHealthQuestions();
+            updateProgress();
+            setupBMICalculation();
+        });
+
+        function initializeParticles() {
+            const container = document.getElementById('particles');
+            for (let i = 0; i < 50; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.top = Math.random() * 100 + '%';
+                particle.style.animationDelay = Math.random() * 6 + 's';
+                container.appendChild(particle);
+            }
+        }
+
+        function setupBMICalculation() {
+            const heightInput = document.getElementById('height');
+            const weightInput = document.getElementById('weight');
+            
+            function calculateBMI() {
+                const height = parseFloat(heightInput.value);
+                const weight = parseFloat(weightInput.value);
+                
+                if (height && weight) {
+                    const heightM = height / 100;
+                    const bmi = weight / (heightM * heightM);
+                    
+                    let category = '';
+                    if (bmi < 18.5) category = '低体重';
+                    else if (bmi < 25) category = '標準';
+                    else if (bmi < 30) category = '肥満(1度)';
+                    else category = '肥満(2度以上)';
+                    
+                    document.getElementById('bmi-display').innerHTML = 
+                        `BMI: ${bmi.toFixed(1)} (${category})`;
+                }
+            }
+            
+            heightInput.addEventListener('input', calculateBMI);
+            weightInput.addEventListener('input', calculateBMI);
+        }
+
+        function renderHealthQuestions() {
+            Object.entries(healthQuestions).forEach(([section, questions]) => {
+                const container = document.getElementById(`${section}-questions`);
+                container.innerHTML = questions.map(q => `
+                    <div class="p-4 bg-gradient-to-r from-yellow-900 to-yellow-800 rounded-lg">
+                        <label class="block font-medium mb-3">${q.label}</label>
+                        <div class="flex flex-wrap gap-2">
+                            ${[0,1,2,3,4].map(value => `
+                                <label class="flex items-center cursor-pointer">
+                                    <input type="radio" name="${q.key}" value="${value}" class="mr-2">
+                                    <span class="text-sm">${getScoreLabel(value)}</span>
+                                </label>
+                            `).join('')}
+                        </div>
+                    </div>
+                `).join('');
+            });
+        }
+
+        function getScoreLabel(score) {
+            const labels = ['全くない', '少しある', 'ときどきある', 'よくある', 'いつもある'];
+            return labels[score];
+        }
+
+        function addMedication() {
+            const name = document.getElementById('medication-name').value.trim();
+            const dosage = document.getElementById('medication-dosage').value.trim();
+            
+            if (name) {
+                medications.push({name, dosage: dosage || '指示通り'});
+                renderMedications();
+                document.getElementById('medication-name').value = '';
+                document.getElementById('medication-dosage').value = '';
+            }
+        }
+
+        function renderMedications() {
+            const container = document.getElementById('medications-list');
+            container.innerHTML = medications.map((med, index) => `
+                <div class="medication-item">
+                    <div>
+                        <div class="font-medium">${med.name}</div>
+                        <div class="text-sm text-gray-300">${med.dosage}</div>
+                    </div>
+                    <button onclick="removeMedication(${index})" class="text-red-400 hover:text-red-300">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function removeMedication(index) {
+            medications.splice(index, 1);
+            renderMedications();
+        }
+
+        function nextSection(sectionName) {
+            if (validateCurrentSection()) {
+                showSection(sectionName);
+            }
+        }
+
+        function prevSection(sectionName) {
+            showSection(sectionName);
+        }
+
+        function showSection(sectionName) {
+            // Hide all sections
+            sections.forEach(section => {
+                document.getElementById(`${section}-section`).classList.add('section-hidden');
+            });
+            
+            // Show target section
+            document.getElementById(`${sectionName}-section`).classList.remove('section-hidden');
+            
+            // Update navigation
+            updateNavigation(sectionName);
+            currentSection = sectionName;
+            updateProgress();
+        }
+
+        function updateNavigation(activeSection) {
+            document.querySelectorAll('.nav-btn').forEach((btn, index) => {
+                const section = btn.dataset.section;
+                if (section === activeSection) {
+                    btn.className = 'nav-btn gold-button text-sm px-4 py-2 rounded';
+                } else {
+                    btn.className = 'nav-btn bg-gray-600 text-white text-sm px-4 py-2 rounded';
+                }
+            });
+        }
+
+        function updateProgress() {
+            const sectionIndex = sections.indexOf(currentSection);
+            const progress = ((sectionIndex + 1) / sections.length) * 100;
+            
+            document.getElementById('progress-fill').style.width = `${progress}%`;
+            document.getElementById('progress-text').textContent = `${Math.round(progress)}%`;
+        }
+
+        function validateCurrentSection() {
+            switch(currentSection) {
+                case 'profile':
+                    const required = ['name', 'age', 'gender', 'height', 'weight'];
+                    return required.every(field => document.getElementById(field).value.trim() !== '');
+                case 'consent':
+                    return document.getElementById('C1').checked;
+                default:
+                    return true;
+            }
+        }
+
+        function calculateResults() {
+            const scores = computeHealthScores();
+            renderResults(scores);
+            showSection('results');
+        }
+
+        function computeHealthScores() {
+            const scores = {};
+            
+            Object.keys(healthQuestions).forEach(domain => {
+                let total = 0;
+                healthQuestions[domain].forEach(question => {
+                    const input = document.querySelector(`input[name="${question.key}"]:checked`);
+                    if (input) {
+                        let value = parseInt(input.value);
+                        if (question.reversed) value = 4 - value;
+                        total += Math.max(0, Math.min(4, value));
+                    }
+                });
+                scores[domain] = total;
+            });
+            
+            scores.total = Object.values(scores).reduce((sum, score) => sum + score, 0);
+            return scores;
+        }
+
+        function renderResults(scores) {
+            renderPersonalSummary();
+            renderScoreChart(scores);
+            renderScoreMetrics(scores);
+            renderRecommendations(scores);
+        }
+
+        function renderPersonalSummary() {
+            const name = document.getElementById('name').value;
+            const age = document.getElementById('age').value;
+            const gender = document.getElementById('gender').value;
+            const height = document.getElementById('height').value;
+            const weight = document.getElementById('weight').value;
+            const department = document.getElementById('department').value;
+            
+            const bmi = weight / Math.pow(height/100, 2);
+            
+            const genderText = {male: '男性', female: '女性', other: 'その他'}[gender];
+            
+            document.getElementById('personal-summary').innerHTML = `
+                <div class="metric-card">
+                    <div class="text-2xl font-bold text-yellow-400">${name}</div>
+                    <div class="text-sm text-gray-300">${age}歳 ${genderText}</div>
+                    ${department ? `<div class="text-xs text-gray-400">${department}</div>` : ''}
+                </div>
+                <div class="metric-card">
+                    <div class="text-lg font-semibold">体格情報</div>
+                    <div class="text-sm text-gray-300">身長: ${height}cm</div>
+                    <div class="text-sm text-gray-300">体重: ${weight}kg</div>
+                    <div class="text-sm text-yellow-300">BMI: ${bmi.toFixed(1)}</div>
+                </div>
+                <div class="metric-card">
+                    <div class="text-lg font-semibold">服薬状況</div>
+                    <div class="text-sm text-gray-300">${medications.length}件の薬剤</div>
+                    ${medications.slice(0,2).map(med => `
+                        <div class="text-xs text-gray-400">${med.name}</div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function renderScoreChart(scores) {
+            const ctx = document.getElementById('scoreChart').getContext('2d');
+            
+            new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['睡眠', '自律神経', '食事', '運動', 'メンタル'],
+                    datasets: [{
+                        label: 'あなたのスコア',
+                        data: [scores.sleep, scores.ans, scores.food, scores.exercise, scores.mental],
+                        backgroundColor: 'rgba(212, 175, 55, 0.2)',
+                        borderColor: 'rgba(212, 175, 55, 1)',
+                        borderWidth: 2,
+                        pointBackgroundColor: 'rgba(212, 175, 55, 1)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 24,
+                            ticks: { color: '#f4e6c7' },
+                            grid: { color: 'rgba(212, 175, 55, 0.3)' },
+                            pointLabels: { color: '#f4e6c7', font: { size: 14 } }
+                        }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#f4e6c7' } }
+                    }
+                }
+            });
+        }
+
+        function renderScoreMetrics(scores) {
+            const risk = classifyRisk(scores.total);
+            const riskClass = risk === '高' ? 'risk-high' : risk === '中' ? 'risk-medium' : 'risk-low';
+            
+            document.getElementById('score-metrics').innerHTML = `
+                <div class="metric-card">
+                    <div class="text-2xl font-bold ${riskClass}">${scores.total}</div>
+                    <div class="text-sm text-gray-300">総合スコア</div>
+                </div>
+                <div class="metric-card">
+                    <div class="text-2xl font-bold ${riskClass}">${risk}</div>
+                    <div class="text-sm text-gray-300">リスクレベル</div>
+                </div>
+                <div class="metric-card">
+                    <div class="text-lg font-bold text-blue-400">${scores.sleep}</div>
+                    <div class="text-sm text-gray-300">睡眠</div>
+                </div>
+                <div class="metric-card">
+                    <div class="text-lg font-bold text-green-400">${scores.ans}</div>
+                    <div class="text-sm text-gray-300">自律神経</div>
+                </div>
+                <div class="metric-card">
+                    <div class="text-lg font-bold text-orange-400">${scores.food}</div>
+                    <div class="text-sm text-gray-300">食事</div>
+                </div>
+                <div class="metric-card">
+                    <div class="text-lg font-bold text-purple-400">${scores.exercise}</div>
+                    <div class="text-sm text-gray-300">運動</div>
+                </div>
+                <div class="metric-card">
+                    <div class="text-lg font-bold text-red-400">${scores.mental}</div>
+                    <div class="text-sm text-gray-300">メンタル</div>
+                </div>
+                <div class="metric-card">
+                    <div class="text-lg font-bold text-yellow-400">${medications.length}</div>
+                    <div class="text-sm text-gray-300">服薬数</div>
+                </div>
+            `;
+        }
+
+        function renderRecommendations(scores) {
+            const recommendations = generateRecommendations(scores);
+            
+            document.getElementById('recommendations').innerHTML = recommendations.map(rec => `
+                <div class="p-4 bg-gradient-to-r from-blue-900 to-blue-800 rounded-lg">
+                    <div class="flex items-center mb-2">
+                        <i class="${rec.icon} text-yellow-400 mr-2"></i>
+                        <h3 class="font-semibold">${rec.title}</h3>
+                    </div>
+                    <p class="text-sm text-blue-200">${rec.description}</p>
+                    <div class="mt-2">
+                        <div class="text-xs text-blue-300">具体的アクション:</div>
+                        <ul class="text-xs text-blue-200 ml-4">
+                            ${rec.actions.map(action => `<li>• ${action}</li>`).join('')}
+                        </ul>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function generateRecommendations(scores) {
+            const recommendations = [];
+            
+            if (scores.sleep >= 12) {
+                recommendations.push({
+                    icon: 'fas fa-bed',
+                    title: '睡眠の質改善',
+                    description: '睡眠スコアが高めです。良質な睡眠で健康基盤を強化しましょう。',
+                    actions: ['就寝前1時間のデジタルデトックス', '毎日同じ時間に起床', '寝室の温度・湿度調整']
+                });
+            }
+            
+            if (scores.mental >= 12) {
+                recommendations.push({
+                    icon: 'fas fa-brain',
+                    title: 'メンタルヘルスケア',
+                    description: 'ストレスレベルが高い可能性があります。セルフケアを重視しましょう。',
+                    actions: ['1日5分のマインドフルネス', '適度な運動でストレス発散', '信頼できる人への相談']
+                });
+            }
+            
+            if (scores.exercise >= 12) {
+                recommendations.push({
+                    icon: 'fas fa-dumbbell',
+                    title: '運動習慣の改善',
+                    description: '身体活動量を増やして体力向上と生活習慣病予防を図りましょう。',
+                    actions: ['週150分の中強度運動', '筋力トレーニング週2回', 'デスクワーク中の立ち上がり']
+                });
+            }
+            
+            // BMI-based recommendations
+            const height = parseFloat(document.getElementById('height').value);
+            const weight = parseFloat(document.getElementById('weight').value);
+            if (height && weight) {
+                const bmi = weight / Math.pow(height/100, 2);
+                if (bmi >= 25) {
+                    recommendations.push({
+                        icon: 'fas fa-weight-hanging',
+                        title: '体重管理',
+                        description: `BMI ${bmi.toFixed(1)}は標準範囲を上回っています。健康的な体重管理を心がけましょう。`,
+                        actions: ['バランスの良い食事', '定期的な体重測定', '専門家への相談検討']
+                    });
+                }
+            }
+            
+            // Medication-based recommendations
+            if (medications.length > 3) {
+                recommendations.push({
+                    icon: 'fas fa-pills',
+                    title: '服薬管理',
+                    description: '複数の薬剤を服用中です。薬剤師や医師と定期的に薬剤調整を相談しましょう。',
+                    actions: ['お薬手帳の活用', '副作用の自己観察', '定期的な薬剤レビュー']
+                });
+            }
+            
+            return recommendations.length > 0 ? recommendations : [{
+                icon: 'fas fa-thumbs-up',
+                title: '健康状態良好',
+                description: '現在の健康状態は良好です。この調子で健康習慣を継続しましょう。',
+                actions: ['現在の生活習慣の維持', '定期的な健康チェック', '新しい健康目標の設定']
+            }];
+        }
+
+        function classifyRisk(total) {
+            if (total >= 60) return '高';
+            if (total >= 30) return '中';
+            return '低';
+        }
+
+        function exportResults() {
+            const scores = computeHealthScores();
+            const name = document.getElementById('name').value;
+            const timestamp = new Date().toLocaleString('ja-JP');
+            
+            const data = {
+                timestamp,
+                personal: {
+                    name,
+                    age: document.getElementById('age').value,
+                    gender: document.getElementById('gender').value,
+                    height: document.getElementById('height').value,
+                    weight: document.getElementById('weight').value,
+                    department: document.getElementById('department').value,
+                    medications
+                },
+                scores,
+                risk: classifyRisk(scores.total)
+            };
+            
+            const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `health-log-${name}-${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // Navigation event listeners
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const section = btn.dataset.section;
+                if (section === 'results' && !validateAllSections()) {
+                    alert('全ての必須項目を入力してください。');
+                    return;
+                }
+                if (section === 'results') {
+                    calculateResults();
+                } else {
+                    showSection(section);
+                }
+            });
+        });
+
+        function validateAllSections() {
+            const required = ['name', 'age', 'gender', 'height', 'weight'];
+            const profileValid = required.every(field => document.getElementById(field).value.trim() !== '');
+            const consentValid = document.getElementById('C1').checked;
+            
+            return profileValid && consentValid;
+        }
+    </script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/vcd15cbe7772f49c399c6a5babf22c1241717689176015" integrity="sha512-ZpsOmlRQV6y907TI0dKBHq9Md29nnaEIPlkf84rnaERnq6zvWvPUqr2ft8M1aS28oN72PdrCzSjY4U6VaAw1EQ==" data-cf-beacon='{"rayId":"977cf01b9898b473","serverTiming":{"name":{"cfExtPri":true,"cfEdge":true,"cfOrigin":true,"cfL4":true,"cfSpeedBrain":true,"cfCacheStatus":true}},"version":"2025.8.0","token":"4edd5f8ec12a48cfa682ab8261b80a79"}' crossorigin="anonymous"></script>
+</body>
+</html>
+    <script id="html_badge_script1">
+        window.__genspark_remove_badge_link = "https://www.genspark.ai/api/html_badge/" +
+            "remove_badge?token=To%2FBnjzloZ3UfQdcSaYfDlOKuREI7EYd9O8Nuua25S3t5ObjKcerak%2FbPauQPEZwNAUor6SBdKwNzebLQ%2F7AXOnJW70qtrFjNnmBy0Lr9mQZFqmMRDJh%2FqkTy9xNJEaWaITGy4Cdj2yjUOuNjtsJrV7gYxJc7Cb8LlZaobK5mZjA96RlxpzUC6844DvKclzQDTQIo%2F1NoZu7B7ll3MvGjy8rCIlvoQ2AIv5ZCO50GnLurhjuThye9LAiW8CvU2Rz0nBkGuA%2BcwDU0Fl3lcGHrOA%2FLPKZfaQQVjJZa%2FcU8xCsBhlOr8NBm9NrODSM%2Bff4hywmX%2B3t%2FRz6KqaVXao6DVmnxLE9st8Vm2RZhalxrOr885yL9Xx8wcmnyeInKJYiML6JPG%2FvCKvUBUi%2FkMl65J1tq6UZGXD9SI4de6Z22AQKqp2vQGbcg8%2BTsEmtYZ2hwXNKiXqkwXPdKWhhfM7pvw3i2LuTZQdCeg0ZAqiaWCu2XinZCKIT2%2B1%2FKGM8TFDUphYct7y4A%2BzZ9RRWMnO86w%3D%3D";
+        window.__genspark_locale = "ja-JP";
+        window.__genspark_token = "To/BnjzloZ3UfQdcSaYfDlOKuREI7EYd9O8Nuua25S3t5ObjKcerak/bPauQPEZwNAUor6SBdKwNzebLQ/7AXOnJW70qtrFjNnmBy0Lr9mQZFqmMRDJh/qkTy9xNJEaWaITGy4Cdj2yjUOuNjtsJrV7gYxJc7Cb8LlZaobK5mZjA96RlxpzUC6844DvKclzQDTQIo/1NoZu7B7ll3MvGjy8rCIlvoQ2AIv5ZCO50GnLurhjuThye9LAiW8CvU2Rz0nBkGuA+cwDU0Fl3lcGHrOA/LPKZfaQQVjJZa/cU8xCsBhlOr8NBm9NrODSM+ff4hywmX+3t/Rz6KqaVXao6DVmnxLE9st8Vm2RZhalxrOr885yL9Xx8wcmnyeInKJYiML6JPG/vCKvUBUi/kMl65J1tq6UZGXD9SI4de6Z22AQKqp2vQGbcg8+TsEmtYZ2hwXNKiXqkwXPdKWhhfM7pvw3i2LuTZQdCeg0ZAqiaWCu2XinZCKIT2+1/KGM8TFDUphYct7y4A+zZ9RRWMnO86w==";
+    </script>
+    
+    <script id="html_notice_dialog_script" src="https://www.genspark.ai/notice_dialog.js"></script>
+    
